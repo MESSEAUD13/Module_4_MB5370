@@ -1,0 +1,216 @@
+/**** Start of imports. If edited, may not auto-convert in the playground. ****/
+var Heron_Island = /* color: #00ffff */ee.Feature(
+        ee.Geometry.Point([151.91105192302368, -23.441836997280554]),
+        {
+          "station": "Heron_Island",
+          "system:index": "0"
+        }),
+    HamiltonIsland = /* color: #ff0000 */ee.Feature(
+        ee.Geometry.Point([148.96397362629153, -20.347077310364163]),
+        {
+          "station": "HamiltonIsland ",
+          "system:index": "0"
+        }),
+    LizardIsland = /* color: #00ff00 */ee.Feature(
+        ee.Geometry.Point([145.44555273009888, -14.667797120263765]),
+        {
+          "station": "LizardIsland ",
+          "system:index": "0"
+        }),
+    DayDream = /* color: #0000ff */ee.Feature(
+        ee.Geometry.Point([148.81546121510803, -20.252762764475253]),
+        {
+          "station": "DayDream",
+          "system:index": "0"
+        }),
+    OrpheusIsland = /* color: #009999 */ee.Feature(
+        ee.Geometry.Point([146.49979788185746, -18.633709562595847]),
+        {
+          "station": "Orpheus ",
+          "system:index": "0"
+        }),
+    LowIsles = /* color: #99ff99 */ee.Feature(
+        ee.Geometry.Point([145.56008063462554, -16.383571126452527]),
+        {
+          "station": "LowIsles",
+          "system:index": "0"
+        }),
+    GreenIsland = /* color: #99ffff */ee.Feature(
+        ee.Geometry.Point([145.96926636505128, -16.757970450620366]),
+        {
+          "station": "GreenIsland",
+          "system:index": "0"
+        }),
+    Fitzroy = /* color: #d63000 */ee.Feature(
+        ee.Geometry.Point([145.9904113699637, -16.92669837535339]),
+        {
+          "station": "Fitzroy",
+          "system:index": "0"
+        }),
+    Onetree = /* color: #98ff00 */ee.Feature(
+        ee.Geometry.Point([152.09159370986492, -23.506643854876135]),
+        {
+          "station": "Onetree",
+          "system:index": "0"
+        }),
+    LadyElliot = /* color: #0b4a8b */ee.Feature(
+        ee.Geometry.Point([152.71150006806988, -24.11243019099632]),
+        {
+          "station": "LadyElliot ",
+          "system:index": "0"
+        }),
+    image = ee.Image("ACA/reef_habitat/v2_0"),
+    image2 = ee.Image("ACA/reef_habitat/v2_0"),
+    image3 = ee.Image("ACA/reef_habitat/v2_0");
+/***** End of imports. If edited, may not auto-convert in the playground. *****/
+// ---------------------------------------------------------
+// MB5370 Workshop 4 – Coral Reef Research Station Analysis
+//
+// Purpose:
+// This script compares several coral reef research stations
+// in Queensland, Australia (Heron Island, Hamilton Island,
+// Lizard Island, Daydream Island and Orpheus Island) to
+// determine which station provides the greatest amount of
+// accessible coral habitat for fieldwork.
+//
+// Because fieldwork must be conducted from shore, researchers
+// are limited to a maximum snorkelling distance of 800 metres.
+// Google Earth Engine is used to create buffers around each
+// station, calculate the coral reef area within each buffer,
+// compare the stations, and identify the most suitable
+// location for conducting coral reef research.
+
+// ---------------------------------------------------------
+// Allen Coral Atlas - maximum coral reef accessible
+
+// Global variable
+var distance = 800; // metres allowed to snorkel from each station
+
+Map.setOptions('SATELLITE');
+
+// Your research stations
+var field_stations = ee.FeatureCollection([
+  Heron_Island,
+  HamiltonIsland,
+  LizardIsland,
+  DayDream,
+  OrpheusIsland,
+  LowIsles,
+  GreenIsland,
+  Fitzroy,
+  Onetree,
+  LadyElliot
+]);
+
+print('Field stations', field_stations);
+Map.addLayer(field_stations, {color: 'yellow'}, 'Field stations');
+
+// Allen Coral Atlas benthic data
+var aca = ee.Image('ACA/reef_habitat/v2_0')
+  .select('benthic');
+
+// Select Coral/Algae class
+var coral = aca.gt(0);
+
+Map.addLayer(
+  coral.selfMask(),
+  {palette: ['red']},
+  'Coral only'
+);
+
+// Test an 800 m buffer around the first station
+var station_buffer = ee.Feature(field_stations.first())
+  .buffer(distance);
+
+Map.addLayer(station_buffer, {color: 'yellow'}, 'First station buffer');
+
+// Function to buffer every station
+var buffer = function(feature) {
+  return feature.buffer(distance);
+};
+
+// Apply buffer to all stations
+var out = field_stations.map(buffer);
+
+print('Buffered stations', out);
+Map.addLayer(out, {color: 'yellow'}, 'Buffered stations');
+
+// Create an image containing the area of each coral pixel
+var area_pixels = ee.Image.pixelArea()
+  .updateMask(coral);
+
+// Calculate coral area inside each buffer
+var coral_area = area_pixels.reduceRegions({
+  reducer: ee.Reducer.sum(),
+  collection: out,
+  scale: 5
+});
+
+print('Coral area', coral_area);
+
+// Find the station with the highest coral area
+var high_coral = coral_area
+  .sort('sum', false)
+  .first();
+
+print('Highest coral area site', high_coral);
+
+Map.addLayer(
+  ee.Feature(high_coral),
+  {color: 'pink'},
+  'Highest coral area'
+);
+
+// Find the station with the lowest coral area
+var low_coral = coral_area
+  .sort('sum', true)
+  .first();
+
+print('Lowest coral area site', low_coral);
+
+Map.addLayer(
+  ee.Feature(low_coral),
+  {color: 'green'},
+  'Lowest coral area'
+);
+
+// Clean the results
+var cleaner = function(feature) {
+  return feature.set({
+    station_name: feature.get('station'),
+    area_m2: ee.Number(feature.get('sum')),
+    area_km2: ee.Number(feature.get('sum')).divide(1000000),
+    analyst: 'Adrien'
+  });
+};
+
+// Sort cleaned results from highest to lowest
+var cleaned_result = coral_area
+  .map(cleaner)
+  .sort('area_km2', false);
+
+print('Cleaned results', cleaned_result);
+
+// Export results as CSV
+Export.table.toDrive({
+  collection: cleaned_result,
+  description: 'exportResearchStations',
+  fileNamePrefix: 'research_stations_coral_area',
+  fileFormat: 'CSV'
+});
+
+// Clip the Allen Coral Atlas image to One Tree Island
+var exportImage = aca.clip(Onetree.geometry());
+
+Map.addLayer(exportImage, {}, 'One Tree benthic habitat');
+
+// Export the clipped image as GeoTIFF
+Export.image.toDrive({
+  image: exportImage,
+  description: 'exportOnetreeImage',
+  fileNamePrefix: 'aca_Onetree',
+  fileFormat: 'GeoTIFF',
+  region: Onetree.geometry(),
+  scale: 5,
+  maxPixels: 1e13
+});

@@ -1,0 +1,91 @@
+// Class activity 
+
+var countries = ee.FeatureCollection('FAO/GAUL/2015/level0');
+
+var newCaledonia = countries
+  .filter(ee.Filter.eq('ADM0_NAME', 'New Caledonia'))
+  .first();
+
+print('New Caledonia boundary:', newCaledonia);
+
+
+// SRTM is one image, not an ImageCollection
+var elevation = ee.Image('USGS/SRTMGL1_003');
+
+// Clip the image to New Caledonia
+var elevationNC = elevation.clip(newCaledonia);
+
+var elevationVis = {
+  min: 0,
+  max: 1600,
+  palette: [
+    '0000ff',
+    '00ffff',
+    '00ff00',
+    'ffff00',
+    'ff0000',
+    'ffffff'
+  ]
+};
+
+Map.addLayer(
+  elevationNC,
+  elevationVis,
+  'New Caledonia elevation'
+);
+
+print('Single image:', elevation);
+print('Image properties:', elevation.propertyNames());
+
+
+// Protected areas features 
+
+var protectedAreas = ee.FeatureCollection(
+  'WCMC/WDPA/current/polygons'
+);
+
+// Find protected areas intersecting New Caledonia
+var protectedAreasNC = protectedAreas.filterBounds(
+  newCaledonia.geometry()
+);
+
+// Select one individual feature
+var singleProtectedArea = ee.Feature(
+  protectedAreasNC.first()
+);
+
+Map.addLayer(
+  singleProtectedArea,
+  {
+    color: 'red',
+    fillColor: 'ff000033'
+  },
+  'One protected area'
+);
+
+Map.centerObject(newCaledonia, 7);
+
+
+// display its properties
+
+print('Single protected-area feature:', singleProtectedArea);
+print(
+  'Protected-area properties:',
+  singleProtectedArea.toDictionary()
+);
+
+print(
+  'Protected-area name:',
+  singleProtectedArea.get('NAME')
+);
+
+print(
+  'Protected-area category:',
+  singleProtectedArea.get('IUCN_CAT')
+);
+
+print(
+  'Managed by:',
+  singleProtectedArea.get('MANG_AUTH')
+);
+

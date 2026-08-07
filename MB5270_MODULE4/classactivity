@@ -1,0 +1,54 @@
+Map.setOptions('SATELLITE');
+
+// Centre on New Caledonia
+Map.setCenter(165.6, -21.3, 7);
+
+// Single SRTM image
+var dataset = ee.Image('CGIAR/SRTM90_V4');
+
+print(dataset);
+
+// Default visualisation
+Map.addLayer(dataset);
+
+// Custom visualisation 1
+Map.addLayer(
+dataset,
+{
+min: 0,
+max: 2500
+},
+'custom visualisation'
+);
+
+// Custom visualisation 2
+Map.addLayer(
+dataset,
+{
+min: 0,
+max: 2500,
+palette: ['blue', 'green', 'red']
+},
+'custom palette'
+);
+
+// Elevation palette
+var elevationVis = {
+min: 0,
+max: 2500,
+palette: [
+'343A1A',
+'2B9720',
+'5EF38C',
+'B7FDFE',
+'A80874'
+]
+};
+
+Map.addLayer(
+dataset,
+elevationVis,
+'Elevation'
+);
+
+print('Adrien');

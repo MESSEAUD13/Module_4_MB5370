@@ -1,0 +1,284 @@
+// =====================================================
+// MAPPING NEW CALEDONIA'S DEEP-OCEAN ECOSYSTEMS
+// =====================================================
+
+
+// =====================================================
+// PART 1 — NEW CALEDONIA STUDY AREA
+// =====================================================
+
+// Import country boundaries
+var countries = ee.FeatureCollection('FAO/GAUL/2015/level0');
+
+// Select New Caledonia
+var newCaledonia = countries.filter(
+  ee.Filter.eq('ADM0_NAME', 'New Caledonia')
+);
+
+// Create a larger ocean study area around New Caledonia
+var studyArea = newCaledonia.geometry().buffer(500000);
+
+// Display New Caledonia boundary
+Map.addLayer(
+  newCaledonia.style({
+    color: '000000',
+    fillColor: '00000000',
+    width: 2
+  }),
+  {},
+  'New Caledonia boundary'
+);
+
+
+// =====================================================
+// PART 2 — BATHYMETRY AND ECOSYSTEM TYPES
+// =====================================================
+
+// Import ETOPO1
+var etopo = ee.Image('NOAA/NGDC/ETOPO1');
+
+// Select bedrock elevation and clip to study area
+var bathymetry = etopo
+  .select('bedrock')
+  .clip(studyArea);
+
+// Calculate seafloor slope
+var slope = ee.Terrain.slope(bathymetry);
+
+
+// Hadal trenches and troughs: deeper than 6000 m
+var hadal = bathymetry
+  .lt(-6000)
+  .selfMask()
+  .clip(studyArea);
+
+
+// Abyssal plains: 3000–6000 m deep
+var abyssal = bathymetry
+  .gt(-6000)
+  .and(bathymetry.lt(-3000))
+  .selfMask()
+  .clip(studyArea);
+
+
+// Continental and island slopes: 250–3000 m deep
+var continentalSlope = bathymetry
+  .gt(-3000)
+  .and(bathymetry.lt(-250))
+  .selfMask()
+  .clip(studyArea);
+
+
+// Submarine canyons: deeper than 200 m and slope above 6°
+var submarineCanyons = bathymetry
+  .lt(-200)
+  .and(slope.gt(6))
+  .selfMask()
+  .clip(studyArea);
+
+
+// Add bathymetry background
+Map.addLayer(
+  bathymetry,
+  {
+    min: -8000,
+    max: 1000,
+    palette: [
+      '081d58',
+      '253494',
+      '225ea8',
+      '1d91c0',
+      '41b6c4',
+      '7fcdbb',
+      'c7e9b4',
+      'ffffcc'
+    ]
+  },
+  'Bathymetry',
+  true
+);
+
+
+// Add ecosystem layers
+Map.addLayer(
+  hadal,
+  {palette: ['4B0082']},
+  'Hadal trenches and troughs'
+);
+
+Map.addLayer(
+  abyssal,
+  {palette: ['174EA6']},
+  'Abyssal plains'
+);
+
+Map.addLayer(
+  continentalSlope,
+  {palette: ['00B8D4']},
+  'Continental and island slopes'
+);
+
+Map.addLayer(
+  submarineCanyons,
+  {palette: ['FF6D00']},
+  'Submarine canyons'
+);
+
+
+// =====================================================
+// PART 3 — MARINE PROTECTED AREAS
+// =====================================================
+
+// Import global protected areas
+var protectedAreas = ee.FeatureCollection(
+  'WCMC/WDPA/current/polygons'
+);
+
+// Keep protected areas containing a marine area
+// and located around New Caledonia
+var marineProtectedAreas = protectedAreas
+  .filter(ee.Filter.gt('GIS_M_AREA', 0))
+  .filterBounds(studyArea);
+
+// Style protected areas
+var marineProtectedAreasStyle = marineProtectedAreas.style({
+  color: 'FFFF00',
+  fillColor: 'FFFF0033',
+  width: 1
+});
+
+// Add protected areas
+Map.addLayer(
+  marineProtectedAreasStyle,
+  {},
+  'Marine protected areas'
+);
+
+// Check results
+print('New Caledonia:', newCaledonia);
+print('Marine protected areas:', marineProtectedAreas.size());
+
+
+// =====================================================
+// PART 4 — TITLE
+// =====================================================
+
+var titlePanel = ui.Panel({
+  style: {
+    position: 'top-center',
+    padding: '8px 15px'
+  }
+});
+
+var title = ui.Label({
+  value: "Mapping New Caledonia's Deep-Ocean Ecosystems",
+  style: {
+    fontSize: '22px',
+    fontWeight: 'bold',
+    textAlign: 'center',
+    margin: '0'
+  }
+});
+
+titlePanel.add(title);
+Map.add(titlePanel);
+
+
+// =====================================================
+// LEGEND
+// =====================================================
+
+var legend = ui.Panel({
+  style: {
+    position: 'bottom-left',
+    width: '310px',
+    padding: '10px'
+  }
+});
+
+legend.add(ui.Label({
+  value: 'Legend',
+  style: {
+    fontSize: '16px',
+    fontWeight: 'bold',
+    margin: '0 0 8px 0'
+  }
+}));
+
+function addLegendRow(color, name) {
+
+  var colorBox = ui.Label({
+    style: {
+      backgroundColor: color,
+      padding: '8px',
+      margin: '0 8px 5px 0'
+    }
+  });
+
+  var label = ui.Label({
+    value: name,
+    style: {
+      margin: '0 0 5px 0'
+    }
+  });
+
+  var row = ui.Panel({
+    widgets: [colorBox, label],
+    layout: ui.Panel.Layout.Flow('horizontal')
+  });
+
+  legend.add(row);
+}
+
+addLegendRow('#4B0082', 'Hadal trenches and troughs');
+addLegendRow('#174EA6', 'Abyssal plains');
+addLegendRow('#00B8D4', 'Continental and island slopes');
+addLegendRow('#FF6D00', 'Submarine canyons');
+addLegendRow('#FFFF00', 'Marine protected areas');
+addLegendRow('#000000', 'New Caledonia boundary');
+
+Map.add(legend);
+
+
+// =====================================================
+// NORTH ARROW
+// =====================================================
+
+var northArrow = ui.Panel({
+  style: {
+    position: 'top-right',
+    padding: '8px',
+    backgroundColor: 'ffffffcc'
+  }
+});
+
+northArrow.add(ui.Label({
+  value: 'N',
+  style: {
+    fontSize: '18px',
+    fontWeight: 'bold',
+    textAlign: 'center',
+    margin: '0'
+  }
+}));
+
+northArrow.add(ui.Label({
+  value: '▲',
+  style: {
+    fontSize: '28px',
+    textAlign: 'center',
+    margin: '-5px 0 0 0'
+  }
+}));
+
+Map.add(northArrow);
+
+
+// =====================================================
+// INITIAL MAP VIEW
+// =====================================================
+
+Map.setOptions('SATELLITE');
+
+// Centre on New Caledonia
+Map.setCenter(165.7, -21.3, 6);
